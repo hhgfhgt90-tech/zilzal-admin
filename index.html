@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ZLZAL ADMIN</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22ZLZAL%20ADMIN%22%2C%22short_name%22%3A%22Admin%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23050505%22%2C%22theme_color%22%3A%22%23d4af37%22%7D">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        :root { --gold:#f1c40f; --gold-dark:#b8940f; --bg:#03050a; --card:rgba(20,20,30,0.8); --text:#eee; --text-dim:#999; --danger:#e74c3c; --success:#2ecc71; }
+        body { background:var(--bg); color:var(--text); font-family:'Tajawal',sans-serif; height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+        .login-container { width:90%; max-width:400px; background:var(--card); border:1px solid rgba(241,196,15,0.3); border-radius:24px; padding:30px; backdrop-filter:blur(20px); text-align:center; }
+        .login-container h2 { color:var(--gold); margin-bottom:20px; }
+        .login-container input { width:100%; padding:14px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:14px; color:#fff; font-size:16px; text-align:center; margin:10px 0; }
+        .btn { padding:12px 24px; border:none; border-radius:14px; font-weight:bold; cursor:pointer; transition:0.3s; font-size:15px; }
+        .btn-gold { background:linear-gradient(135deg, var(--gold), var(--gold-dark)); color:#000; }
+        .btn-danger { background:var(--danger); color:#fff; }
+        .btn-success { background:var(--success); color:#fff; }
+        .btn-sm { padding:6px 14px; font-size:12px; border-radius:10px; }
+        .admin-panel { width:100%; max-width:600px; height:100vh; background:var(--bg); display:none; flex-direction:column; }
+        .admin-header { display:flex; align-items:center; justify-content:space-between; padding:12px 18px; background:rgba(0,0,0,0.7); backdrop-filter:blur(15px); border-bottom:1px solid rgba(241,196,15,0.2); }
+        .admin-header h3 { color:var(--gold); }
+        .header-actions { display:flex; align-items:center; gap:10px; }
+        .notif-btn { background:none; border:none; color:var(--text); font-size:20px; cursor:pointer; position:relative; }
+        .notif-badge { position:absolute; top:-8px; right:-8px; background:var(--danger); color:white; font-size:10px; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; display:none; }
+        .stats-row { display:flex; gap:10px; padding:15px; flex-wrap:wrap; }
+        .stat { flex:1; background:rgba(241,196,15,0.1); border:1px solid var(--gold); border-radius:14px; padding:12px; text-align:center; color:var(--gold); font-weight:bold; min-width:60px; }
+        .tabs { display:flex; flex-wrap:wrap; gap:8px; padding:10px 15px; justify-content:center; }
+        .tab { padding:8px 16px; border-radius:20px; border:none; background:#1a1a2e; color:#ccc; cursor:pointer; font-size:13px; transition:0.3s; }
+        .tab.active { background:var(--gold); color:#000; }
+        .content { flex:1; overflow-y:auto; padding:10px 15px; }
+        .product-item { background:rgba(255,255,255,0.03); border-radius:14px; padding:12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+        .product-info { display:flex; align-items:center; gap:10px; flex:1; }
+        .product-img { width:40px; height:40px; border-radius:10px; object-fit:cover; }
+        .form-section { display:none; }
+        .form-section.active { display:block; }
+        .input { width:100%; padding:12px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); border-radius:12px; color:#fff; margin-bottom:8px; font-size:14px; }
+        .input:focus { border-color:var(--gold); }
+        textarea.input { height:70px; resize:vertical; }
+        .orders-list .product-item { flex-direction:column; align-items:flex-start; }
+        .order-detail { margin-bottom:5px; }
+        .order-detail span { color:var(--gold); font-weight:bold; }
+        #screenshotModal, #fulfillmentModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); backdrop-filter:blur(10px); z-index:9999; justify-content:center; align-items:center; }
+        .modal-content { background:var(--card); border:1px solid rgba(241,196,15,0.3); width:90%; max-width:500px; border-radius:20px; padding:20px; max-height:90vh; overflow-y:auto; }
+        .close-btn { position:absolute; top:20px; right:20px; background:var(--gold); border:none; color:#000; font-size:20px; width:40px; height:40px; border-radius:50%; cursor:pointer; z-index:10000; }
+        .screenshot-modal-content { max-width:90%; max-height:90%; border-radius:16px; }
+        #notifModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); backdrop-filter:blur(5px); z-index:9999; justify-content:center; align-items:center; }
+        .notif-card { background:var(--card); border:1px solid rgba(241,196,15,0.3); width:90%; max-width:400px; border-radius:20px; padding:20px; }
+        .notif-item { background:rgba(255,255,255,0.04); border-radius:12px; padding:10px; margin-bottom:8px; }
+        .discount-item { background:rgba(255,255,255,0.03); border-radius:14px; padding:14px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px; border:1px solid transparent; }
+        .discount-item.active-code { border-color:rgba(46,204,113,0.4); }
+        .discount-item.inactive-code { border-color:rgba(231,76,60,0.4); opacity:0.7; }
+        .discount-code-badge { font-size:18px; font-weight:900; color:var(--gold); letter-spacing:2px; }
+        .discount-details { display:flex; gap:15px; font-size:13px; color:var(--text-dim); }
+        .discount-details span { color:var(--text); font-weight:bold; }
+        .toggle-active-btn { padding:6px 12px; border-radius:8px; border:none; font-size:11px; font-weight:bold; cursor:pointer; transition:0.3s; }
+        .toggle-active-btn.activate { background:var(--success); color:#fff; }
+        .toggle-active-btn.deactivate { background:#f39c12; color:#000; }
+        .order-actions { display:flex; gap:8px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+        .order-checkbox { width:18px; height:18px; accent-color:var(--gold); }
+        .bulk-actions { display:flex; gap:10px; margin-bottom:10px; align-items:center; }
+        .fulfill-badge { background:var(--success); color:white; padding:2px 8px; border-radius:8px; font-size:11px; }
+        .screenshot-thumb { width:70px; height:70px; object-fit:cover; border-radius:8px; border:1px solid var(--gold); cursor:pointer; }
+        .post-type-badge { padding:2px 8px; border-radius:6px; font-size:10px; font-weight:bold; margin-right:8px; }
+        .post-type-normal { background:#3498db; color:#fff; }
+        .post-type-ad { background:var(--gold); color:#000; }
+        .post-ad-fields { margin-top:4px; }
+        .price-row { display:flex; gap:10px; }
+        .price-row .input { flex:1; }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-container">
+    <i class="fas fa-fingerprint" style="font-size:60px; color:var(--gold); margin-bottom:20px;"></i>
+    <h2>ZLZAL ADMIN</h2>
+    <input type="password" id="pass" placeholder="كلمة المرور" autocomplete="off">
+    <button class="btn btn-gold" onclick="login()" style="width:100%; margin-top:10px;">🔐 دخول</button>
+</div>
+
+<div id="adminPanel" class="admin-panel">
+    <div class="admin-header">
+        <div><i class="fas fa-crown" style="color:var(--gold);"></i> <strong style="color:var(--gold);">ZLZAL ADMIN</strong></div>
+        <div class="header-actions">
+            <button class="notif-btn" onclick="openNotifications()"><i class="fas fa-bell"></i><span class="notif-badge" id="adminNotifBadge">0</span></button>
+            <button class="btn btn-danger btn-sm" onclick="logout()">🚪 خروج</button>
+        </div>
+    </div>
+    
+    <div class="stats-row">
+        <div class="stat">👥 <span id="onlineCount">0</span><br><small>متصل</small></div>
+        <div class="stat">👁️ <span id="totalVisits">0</span><br><small>زيارة</small></div>
+        <div class="stat">📦 <span id="totalProducts">0</span><br><small>منتج</small></div>
+        <div class="stat">📩 <span id="totalOrders">0</span><br><small>طلب</small></div>
+        <div class="stat">📢 <span id="totalPosts">0</span><br><small>منشور</small></div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('dashboard', this)">📊 الرئيسية</button>
+        <button class="tab" onclick="switchTab('add', this)">➕ إضافة منتج</button>
+        <button class="tab" onclick="switchTab('apps', this)">📱 تطبيقات</button>
+        <button class="tab" onclick="switchTab('games', this)">🎮 ألعاب</button>
+        <button class="tab" onclick="switchTab('iptv', this)">📺 IPTV</button>
+        <button class="tab" onclick="switchTab('subs', this)">🎬 اشتراكات</button>
+        <button class="tab" onclick="switchTab('player', this)">🎮 مشغلات</button>
+        <button class="tab" onclick="switchTab('invest', this)">💰 استثمار</button>
+        <button class="tab" onclick="switchTab('orders', this)">📩 الطلبات</button>
+        <button class="tab" onclick="switchTab('posts', this)">📢 منشورات</button>
+        <button class="tab" onclick="switchTab('discounts', this)">🎫 أكواد الخصم</button>
+    </div>
+
+    <div class="content">
+        <div id="tab-dashboard" class="form-section active" style="text-align:center; padding:30px;">
+            <i class="fas fa-chart-pie" style="font-size:80px; color:var(--gold); opacity:0.5;"></i>
+            <h3 style="color:var(--gold);">مرحباً بك في لوحة تحكم ZLZAL STORE</h3>
+        </div>
+
+        <div id="tab-add" class="form-section">
+            <h4 style="color:var(--gold); margin-bottom:10px;">إضافة / تعديل منتج</h4>
+            <input type="hidden" id="editProductId">
+            <select id="productCategory" class="input" onchange="togglePriceFields()">
+                <option value="apps">📱 تطبيقات</option><option value="games">🎮 ألعاب</option><option value="iptv">📺 IPTV</option><option value="subs">🎬 اشتراكات</option><option value="player">🎮 مشغل</option><option value="invest">💰 استثمار</option>
+            </select>
+            <input type="text" id="productName" class="input" placeholder="اسم المنتج">
+            <input type="text" id="productIcon" class="input" placeholder="رابط الأيقونة">
+            <input type="text" id="productLink" class="input" placeholder="رابط التحميل">
+            <textarea id="productDesc" class="input" placeholder="وصف المنتج"></textarea>
+            <div id="normalPrices">
+                <div class="price-row"><input type="text" id="price3m" class="input" placeholder="سعر 3 أشهر (دينار)"><input type="text" id="price_usd_3m" class="input" placeholder="سعر 3 أشهر (دولار)"></div>
+                <div class="price-row"><input type="text" id="price6m" class="input" placeholder="سعر 6 أشهر (دينار)"><input type="text" id="price_usd_6m" class="input" placeholder="سعر 6 أشهر (دولار)"></div>
+                <div class="price-row"><input type="text" id="price12m" class="input" placeholder="سعر سنة (دينار)"><input type="text" id="price_usd_12m" class="input" placeholder="سعر سنة (دولار)"></div>
+            </div>
+            <div id="playerPrices" style="display:none;">
+                <div class="price-row"><input type="text" id="playerPriceYear" class="input" placeholder="سعر سنة (دينار)"><input type="text" id="player_price_usd_year" class="input" placeholder="سعر سنة (دولار)"></div>
+                <div class="price-row"><input type="text" id="playerPriceLife" class="input" placeholder="سعر مدى الحياة (دينار)"><input type="text" id="player_price_usd_life" class="input" placeholder="سعر مدى الحياة (دولار)"></div>
+            </div>
+            <button class="btn btn-gold" onclick="saveProduct()" style="width:100%;">💾 حفظ البيانات</button>
+            <button class="btn btn-danger" onclick="clearForm()" style="width:100%; margin-top:5px;">🗑️ مسح الحقول</button>
+        </div>
+
+        <div id="tab-apps" class="form-section"><h4 style="color:var(--gold);">تطبيقات</h4><div id="list-apps"></div></div>
+        <div id="tab-games" class="form-section"><h4 style="color:var(--gold);">ألعاب</h4><div id="list-games"></div></div>
+        <div id="tab-iptv" class="form-section"><h4 style="color:var(--gold);">IPTV</h4><div id="list-iptv"></div></div>
+        <div id="tab-subs" class="form-section"><h4 style="color:var(--gold);">اشتراكات</h4><div id="list-subs"></div></div>
+        <div id="tab-player" class="form-section"><h4 style="color:var(--gold);">مشغلات</h4><div id="list-player"></div></div>
+        <div id="tab-invest" class="form-section"><h4 style="color:var(--gold);">استثمار</h4><div id="list-invest"></div></div>
+        <div id="tab-orders" class="form-section">
+            <h4 style="color:var(--gold);">الطلبات الواردة</h4>
+            <div class="bulk-actions">
+                <button class="btn btn-gold btn-sm" onclick="toggleSelectAll()">✅ تحديد الكل</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteSelectedOrders()">🗑️ حذف المحدد</button>
+                <span id="selectedCount" style="font-size:12px; color:var(--text-dim);"></span>
+            </div>
+            <div id="list-orders" class="orders-list"></div>
+        </div>
+
+        <!-- قسم المنشورات / الإعلانات -->
+        <div id="tab-posts" class="form-section">
+            <h4 style="color:var(--gold); margin-bottom:10px;">إضافة منشور أو إعلان</h4>
+            <input type="hidden" id="editPostId">
+            <select id="postType" class="input" onchange="togglePostTypeFields()">
+                <option value="post">📢 منشور عادي</option>
+                <option value="ad">💰 إعلان (بيع حساب / منتج)</option>
+            </select>
+            <input type="text" id="postImage" class="input" placeholder="رابط الصورة">
+            <textarea id="postText" class="input" placeholder="نص المنشور أو وصف الإعلان" style="height:100px;"></textarea>
+            <!-- حقول الإعلان تظهر فقط عند اختيار إعلان -->
+            <div id="adFields" style="display:none;">
+                <input type="text" id="adPrice" class="input" placeholder="السعر (مثلاً: 50 دينار / 10 دولار)">
+                <input type="text" id="adContact" class="input" placeholder="رابط التواصل (واتساب أو تلغرام)">
+            </div>
+            <button class="btn btn-gold" onclick="savePost()" style="width:100%;">💾 حفظ</button>
+            <button class="btn btn-danger" onclick="clearPostForm()" style="width:100%; margin-top:5px;">🗑️ مسح الحقول</button>
+            <hr style="border-color:rgba(241,196,15,0.2); margin:20px 0;">
+            <h4 style="color:var(--gold);">المنشورات الحالية</h4>
+            <div id="list-posts"></div>
+        </div>
+
+        <div id="tab-discounts" class="form-section">
+            <h4 style="color:var(--gold); margin-bottom:10px;">إضافة كود خصم جديد</h4>
+            <input type="hidden" id="editDiscountId">
+            <input type="text" id="discountCodeInput" class="input" placeholder="الكود (مثال: ZLZ50)">
+            <input type="number" id="discountPercentInput" class="input" placeholder="نسبة الخصم (مثال: 20)">
+            <input type="number" id="discountLimitInput" class="input" placeholder="عدد مرات الاستخدام (0 = غير محدود)">
+            <button class="btn btn-gold" onclick="saveDiscountCode()" style="width:100%;">💾 حفظ الكود</button>
+            <button class="btn btn-danger" onclick="clearDiscountForm()" style="width:100%; margin-top:5px;">🗑️ مسح الحقول</button>
+            <hr style="border-color:rgba(241,196,15,0.2); margin:20px 0;">
+            <h4 style="color:var(--gold);">أكواد الخصم الحالية</h4>
+            <div id="list-discounts"></div>
+        </div>
+    </div>
+</div>
+
+<div id="screenshotModal" onclick="closeScreenshotModal()">
+    <button class="close-btn" onclick="closeScreenshotModal()">✕</button>
+    <img id="screenshotImage" class="screenshot-modal-content" src="" alt="صورة التحويل">
+</div>
+
+<div id="notifModal">
+    <div class="notif-card">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+            <h3 style="color:var(--gold);"><i class="fas fa-bell"></i> الإشعارات</h3>
+            <button onclick="closeNotifications()" style="background:none; border:none; color:var(--text-dim); font-size:20px;">✕</button>
+        </div>
+        <div id="adminNotifList" style="max-height:300px; overflow-y:auto;"></div>
+        <button class="btn btn-danger" onclick="clearAdminNotifications()" style="width:100%; margin-top:10px;">🗑️ مسح جميع الإشعارات</button>
+    </div>
+</div>
+
+<div id="fulfillmentModal">
+    <div class="modal-content">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+            <h3 style="color:var(--gold);">⚙️ إملاء الطلب</h3>
+            <button onclick="closeFulfillmentModal()" style="background:none; border:none; color:var(--text-dim); font-size:22px;">✕</button>
+        </div>
+        <input type="hidden" id="fulfillOrderId">
+        <select id="fulfillTemplate" class="input" onchange="changeFulfillTemplate()">
+            <option value="netflix">نتفلكس</option>
+            <option value="server">سيرفر</option>
+            <option value="custom">أخرى (مخصص)</option>
+        </select>
+        <div id="fulfillFields"></div>
+        <div style="display:flex; gap:8px; margin-top:15px; flex-wrap:wrap;">
+            <button class="btn btn-success" onclick="saveFulfillment()">💾 حفظ</button>
+            <button class="btn btn-gold" onclick="saveFulfillment(true)">📧 حفظ وإرسال</button>
+            <button class="btn btn-gold" onclick="printFulfillment()">🖨️ طباعة</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    firebase.initializeApp({ databaseURL: "https://zilzal-165bc-default-rtdb.firebaseio.com/" });
+    const db = firebase.database();
+    let allProducts = [], allOrders = [], allNotifications = [], allPosts = [], allDiscounts = [];
+    let selectedOrders = new Set();
+
+    function login() {
+        if (document.getElementById('pass').value === 'Aliali889900') {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('adminPanel').style.display = 'flex';
+            loadAllData();
+        } else { showToast('❌ كلمة مرور خاطئة'); }
+    }
+    function logout() { document.getElementById('adminPanel').style.display = 'none'; document.getElementById('loginScreen').style.display = 'block'; }
+
+    function showToast(msg) {
+        const toast = document.createElement('div');
+        toast.style.cssText = 'position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--gold); color:#000; padding:10px 20px; border-radius:30px; font-weight:bold; z-index:9999;';
+        toast.textContent = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2000);
+    }
+
+    function loadAllData() {
+        db.ref('Zilzal_Products').orderByChild('timestamp').on('value', s => {
+            allProducts = []; s.forEach(c => { const p = c.val(); p.id = c.key; allProducts.push(p); });
+            updateStats(); renderAllCategories();
+        });
+        db.ref('Orders').on('value', s => {
+            allOrders = []; s.forEach(c => { const o = c.val(); o.id = c.key; allOrders.push(o); });
+            updateStats(); renderOrdersList();
+        });
+        db.ref('ZLZAL_STATS/total_visits').on('value', s => document.getElementById('totalVisits').innerText = s.val() || 0);
+        db.ref('ZLZAL_STATS/online_users').on('value', s => document.getElementById('onlineCount').innerText = s.numChildren());
+        db.ref('Notifications').orderByChild('timestamp').limitToLast(50).on('value', s => {
+            allNotifications = []; s.forEach(c => { const n = c.val(); n.id = c.key; allNotifications.push(n); });
+            allNotifications.reverse(); updateAdminNotifBadge();
+        });
+        db.ref('Posts').orderByChild('timestamp').on('value', s => {
+            allPosts = []; s.forEach(c => { const p = c.val(); p.id = c.key; allPosts.push(p); });
+            allPosts.reverse(); renderPostsList(); updateStats();
+        });
+        db.ref('DiscountCodes').on('value', s => {
+            allDiscounts = []; s.forEach(c => { const d = c.val(); d.id = c.key; allDiscounts.push(d); });
+            renderDiscountsList();
+        });
+    }
+
+    function updateStats() {
+        document.getElementById('totalProducts').innerText = allProducts.length;
+        document.getElementById('totalOrders').innerText = allOrders.length;
+        document.getElementById('totalPosts').innerText = allPosts.length;
+    }
+
+    function updateAdminNotifBadge() {
+        const badge = document.getElementById('adminNotifBadge');
+        badge.style.display = allNotifications.length ? 'flex' : 'none';
+        badge.textContent = allNotifications.length > 99 ? '99+' : allNotifications.length;
+    }
+
+    function openNotifications() { document.getElementById('notifModal').style.display='flex'; renderAdminNotifications(); }
+    function closeNotifications() { document.getElementById('notifModal').style.display='none'; }
+    function renderAdminNotifications() {
+        document.getElementById('adminNotifList').innerHTML = allNotifications.length ? allNotifications.map(n => `<div class="notif-item"><div>${n.message}</div><div style="font-size:11px; color:var(--text-dim);">${new Date(n.timestamp).toLocaleString()}</div></div>`).join('') : '<p style="color:var(--text-dim);">لا توجد إشعارات</p>';
+    }
+    function clearAdminNotifications() { if(confirm('مسح الكل؟')) db.ref('Notifications').remove(); }
+
+    function renderAllCategories() {
+        ['apps','games','iptv','subs','player','invest'].forEach(cat => {
+            const list = document.getElementById(`list-${cat}`);
+            const filtered = allProducts.filter(p => p.category === cat);
+            list.innerHTML = filtered.length ? filtered.map(p => `
+                <div class="product-item">
+                    <div class="product-info"><img src="${p.icon}" class="product-img" onerror="this.style.opacity=0.3"><div><strong>${p.name}</strong></div></div>
+                    <div><button class="btn btn-gold btn-sm" onclick="editProduct('${p.id}')">✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button></div>
+                </div>`).join('') : '<p style="color:var(--text-dim);">لا توجد منتجات</p>';
+        });
+    }
+
+    // ========== الطلبات ==========
+    function renderOrdersList() {
+        const list = document.getElementById('list-orders');
+        if (!allOrders.length) { list.innerHTML = '<p style="color:var(--text-dim);">لا توجد طلبات</p>'; return; }
+        selectedOrders.clear(); updateSelectedCount();
+        list.innerHTML = allOrders.map(o => {
+            const isPlayer = o.type === 'player';
+            const fulfilled = o.status === 'مكتمل' || o.fulfillment;
+            const hasImage = o.screenshot_base64 && o.screenshot_base64.startsWith('data:image');
+            return `<div class="product-item" style="flex-direction:column; gap:4px;">
+                <div style="display:flex; align-items:center; gap:10px; width:100%;">
+                    <input type="checkbox" class="order-checkbox" value="${o.id}" onchange="toggleOrderSelection('${o.id}', this.checked)">
+                    <div style="flex:1;">
+                        <div class="order-detail"><span>المنتج:</span> ${o.product} (${isPlayer ? 'مشغل' : 'اشتراك'}) ${fulfilled ? '<span class="fulfill-badge">✔ مكتمل</span>' : ''}</div>
+                        <div class="order-detail"><span>الاسم:</span> ${o.name}</div>
+                        <div class="order-detail"><span>البريد:</span> ${o.email || '-'}</div>
+                        <div class="order-detail"><span>الهاتف:</span> ${o.phone || '-'}</div>
+                        <div class="order-detail"><span>المدة:</span> ${o.duration || '-'}</div>
+                        <div class="order-detail"><span>الدفع:</span> ${o.payment || '-'}</div>
+                        ${isPlayer ? `<div class="order-detail"><span>MAC:</span> ${o.mac || '-'}</div>` : ''}
+                    </div>
+                </div>
+                ${hasImage ? `<img src="${o.screenshot_base64}" class="screenshot-thumb" onclick="viewScreenshotModal('${o.screenshot_base64}')" title="اضغط للتكبير">` : ''}
+                <div class="order-actions">
+                    <button class="btn btn-gold btn-sm" onclick="openMailTo('${o.id}')">📧</button>
+                    <button class="btn btn-gold btn-sm" onclick="printInvoice('${o.id}')">🖨️</button>
+                    <button class="btn btn-success btn-sm" onclick="openFulfillmentModal('${o.id}')">⚙️ إملاء</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteOrder('${o.id}')">🗑️</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function toggleOrderSelection(id, ch) { ch ? selectedOrders.add(id) : selectedOrders.delete(id); updateSelectedCount(); }
+    function toggleSelectAll() {
+        const cbs = document.querySelectorAll('.order-checkbox');
+        const all = selectedOrders.size === allOrders.length;
+        cbs.forEach(cb => { cb.checked = !all; if (!all) selectedOrders.add(cb.value); else selectedOrders.delete(cb.value); });
+        updateSelectedCount();
+    }
+    function updateSelectedCount() {
+        document.getElementById('selectedCount').innerText = selectedOrders.size ? `تم تحديد ${selectedOrders.size} طلب` : '';
+    }
+    function deleteSelectedOrders() {
+        if (!selectedOrders.size) return showToast('⚠️ لم تحدد أي طلب');
+        if (!confirm(`حذف ${selectedOrders.size} طلب؟`)) return;
+        Promise.all([...selectedOrders].map(id => db.ref('Orders/' + id).remove())).then(() => {
+            showToast('✅ تم الحذف'); selectedOrders.clear();
+        });
+    }
+
+    // فتح نافذة الإملاء
+    function openFulfillmentModal(orderId) {
+        const order = allOrders.find(o => o.id === orderId);
+        if (!order) return;
+        document.getElementById('fulfillOrderId').value = orderId;
+        document.getElementById('fulfillTemplate').value = 'netflix';
+        changeFulfillTemplate();
+        document.getElementById('fulfillmentModal').style.display = 'flex';
+        if (order.fulfillment) {
+            const f = order.fulfillment;
+            if (f.template) document.getElementById('fulfillTemplate').value = f.template;
+            changeFulfillTemplate();
+            setTimeout(() => {
+                for (let key in f) {
+                    if (key !== 'template' && key !== 'expiryDate') {
+                        const el = document.getElementById(`fulfill_${key}`);
+                        if (el) el.value = f[key];
+                    }
+                }
+            }, 100);
+        }
+    }
+    function closeFulfillmentModal() { document.getElementById('fulfillmentModal').style.display = 'none'; }
+
+    function changeFulfillTemplate() {
+        const t = document.getElementById('fulfillTemplate').value;
+        const container = document.getElementById('fulfillFields');
+        if (t === 'netflix') {
+            container.innerHTML = `
+                <input class="input" id="fulfill_profile" placeholder="اسم البروفايل">
+                <input class="input" id="fulfill_email" placeholder="البريد الإلكتروني">
+                <input class="input" id="fulfill_password" placeholder="كلمة المرور">
+                <input class="input" id="fulfill_pin" placeholder="رمز PIN">
+            `;
+        } else if (t === 'server') {
+            container.innerHTML = `
+                <input class="input" id="fulfill_host" placeholder="Host">
+                <input class="input" id="fulfill_username" placeholder="Username">
+                <input class="input" id="fulfill_password" placeholder="Password">
+                <input class="input" id="fulfill_url" placeholder="Portal URL">
+            `;
+        } else {
+            container.innerHTML = `<textarea class="input" id="fulfill_details" placeholder="التفاصيل" style="height:90px;"></textarea>`;
+        }
+    }
+
+    function calculateExpiry(durationStr) {
+        if (!durationStr) return '';
+        const now = new Date();
+        const match3 = durationStr.match(/3\s*أشهر/i);
+        const match6 = durationStr.match(/6\s*أشهر/i);
+        const match12 = durationStr.match(/(12\s*شهر|سنة)/i);
+        if (match3) now.setMonth(now.getMonth() + 3);
+        else if (match6) now.setMonth(now.getMonth() + 6);
+        else if (match12) now.setFullYear(now.getFullYear() + 1);
+        else return '';
+        return now.toLocaleDateString('ar-EG');
+    }
+
+    function saveFulfillment(sendEmail = false) {
+        const orderId = document.getElementById('fulfillOrderId').value;
+        const order = allOrders.find(o => o.id === orderId);
+        if (!order) return;
+        const template = document.getElementById('fulfillTemplate').value;
+        const data = { template };
+        document.querySelectorAll('#fulfillFields input, #fulfillFields textarea').forEach(f => {
+            if (f.id.startsWith('fulfill_')) data[f.id.replace('fulfill_', '')] = f.value;
+        });
+        const expiry = calculateExpiry(order.duration);
+        if (expiry) data.expiryDate = expiry;
+        db.ref('Orders/' + orderId).update({ fulfillment: data, status: 'مكتمل' }).then(() => {
+            showToast('✅ تم حفظ التفعيل');
+            closeFulfillmentModal();
+            if (sendEmail) sendFulfillmentEmail(orderId);
+        });
+    }
+
+    function sendFulfillmentEmail(orderId) {
+        const order = allOrders.find(o => o.id === orderId);
+        if (!order || !order.fulfillment) return showToast('⚠️ لا توجد تفاصيل');
+        const email = order.email;
+        if (!email) return showToast('⚠️ لا يوجد بريد للعميل');
+        const f = order.fulfillment;
+        let details = '';
+        for (let key in f) {
+            if (key !== 'template' && key !== 'expiryDate') {
+                const label = key === 'profile' ? 'البروفايل' : key === 'email' ? 'البريد' : key === 'password' ? 'كلمة المرور' : key === 'pin' ? 'رمز PIN' : key === 'host' ? 'Host' : key === 'username' ? 'Username' : key;
+                details += `▸ ${label}: ${f[key]}\n`;
+            }
+        }
+        if (f.expiryDate) details += `\n📅 تاريخ الانتهاء: ${f.expiryDate}`;
+        window.location.href = `mailto:${email}?subject=${encodeURIComponent('ZLZAL STORE - تفعيل ' + order.product)}&body=${encodeURIComponent('مرحباً ' + order.name + '،\n\nتم تفعيل ' + order.product + ':\n' + details + '\n\nفريق ZLZAL STORE')}`;
+    }
+
+    function printFulfillment() {
+        const orderId = document.getElementById('fulfillOrderId').value;
+        const order = allOrders.find(o => o.id === orderId);
+        if (!order) return;
+        const template = document.getElementById('fulfillTemplate').value;
+        const data = { template };
+        document.querySelectorAll('#fulfillFields input, #fulfillFields textarea').forEach(f => {
+            if (f.id.startsWith('fulfill_')) data[f.id.replace('fulfill_', '')] = f.value;
+        });
+        const expiry = calculateExpiry(order.duration);
+        if (expiry) data.expiryDate = expiry;
+        let rows = '';
+        for (let key in data) {
+            if (key !== 'template' && key !== 'expiryDate') {
+                const label = key === 'profile' ? 'البروفايل' : key === 'email' ? 'البريد' : key === 'password' ? 'كلمة المرور' : key === 'pin' ? 'رمز PIN' : key;
+                rows += `<tr><td>${label}</td><td style="direction:ltr;">${data[key] || '-'}</td></tr>`;
+            }
+        }
+        if (data.expiryDate) rows += `<tr><td>تاريخ الانتهاء</td><td>${data.expiryDate}</td></tr>`;
+        const html = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:'Tajawal',sans-serif;padding:20px;background:white;color:#222}.card{max-width:500px;margin:auto;border:2px solid #b8940f;border-radius:16px;overflow:hidden}.head{background:linear-gradient(135deg,#1a1a2e,#000);color:#f1c40f;text-align:center;padding:20px}.logo{font-size:28px;font-weight:900}.body{padding:20px}td{padding:8px;border-bottom:1px solid #eee}td:first-child{color:#b8940f;font-weight:bold}.footer{text-align:center;margin-top:20px;color:#888}</style></head><body><div class="card"><div class="head"><div class="logo">ZLZAL STORE</div>بيانات التفعيل</div><div class="body"><p><strong>العميل:</strong> ${order.name}</p><p><strong>المنتج:</strong> ${order.product}</p><table style="width:100%">${rows}</table><div class="footer">شكراً لثقتكم</div></div></div></body></html>`;
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:none;opacity:0;';
+        document.body.appendChild(iframe);
+        iframe.contentWindow.document.open();
+        iframe.contentWindow.document.write(html);
+        iframe.contentWindow.document.close();
+        setTimeout(() => { iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 1000); }, 500);
+    }
+
+    function openMailTo(id) {
+        const order = allOrders.find(o => o.id === id);
+        if (!order || !order.email) return showToast('⚠️ لا يوجد بريد');
+        window.location.href = `mailto:${order.email}?subject=${encodeURIComponent('ZLZAL STORE - طلب ' + order.product)}&body=${encodeURIComponent('مرحباً ' + order.name + '،\n\nشكراً لطلبك:\nالمنتج: ' + order.product + '\nالمدة: ' + (order.duration || '') + '\nالدفع: ' + (order.payment || '') + '\n\nفريق ZLZAL STORE')}`;
+    }
+
+    function printInvoice(id) {
+        const order = allOrders.find(o => o.id === id);
+        if (!order) return;
+        const isPlayer = order.type === 'player';
+        const html = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:'Tajawal',sans-serif;padding:20px;background:white;color:#222}.card{max-width:600px;margin:auto;border:2px solid #b8940f;border-radius:16px;overflow:hidden}.head{background:linear-gradient(135deg,#1a1a2e,#000);color:#f1c40f;text-align:center;padding:20px}.logo{font-size:28px;font-weight:900}.body{padding:20px}td{padding:8px;border-bottom:1px solid #eee}td:first-child{color:#b8940f;font-weight:bold}.footer{text-align:center;margin-top:20px;color:#888}</style></head><body><div class="card"><div class="head"><div class="logo">ZLZAL STORE</div>فاتورة طلب</div><div class="body"><table style="width:100%"><tr><td>العميل</td><td>${order.name}</td></tr><tr><td>البريد</td><td>${order.email||'-'}</td></tr><tr><td>الهاتف</td><td>${order.phone||'-'}</td></tr><tr><td>المنتج</td><td>${order.product} (${isPlayer?'مشغل':'اشتراك'})</td></tr><tr><td>المدة</td><td>${order.duration||'-'}</td></tr><tr><td>الدفع</td><td>${order.payment||'-'}</td></tr>${order.card?`<tr><td>البطاقة</td><td>${order.card}</td></tr>`:''}${isPlayer&&order.mac?`<tr><td>MAC</td><td style="direction:ltr;">${order.mac}</td></tr>`:''}</table><div class="footer">شكراً لثقتكم</div></div></div></body></html>`;
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:none;opacity:0;';
+        document.body.appendChild(iframe);
+        iframe.contentWindow.document.open();
+        iframe.contentWindow.document.write(html);
+        iframe.contentWindow.document.close();
+        setTimeout(() => { iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 1000); }, 500);
+    }
+
+    function deleteOrder(id) { if(confirm('حذف الطلب؟')) db.ref('Orders/' + id).remove(); }
+
+    function viewScreenshotModal(b64) { document.getElementById('screenshotImage').src = b64; document.getElementById('screenshotModal').style.display='flex'; }
+    function closeScreenshotModal() { document.getElementById('screenshotModal').style.display='none'; }
+
+    // ========== التبويبات ==========
+    function switchTab(tab, btn) {
+        document.querySelectorAll('.form-section').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById(`tab-${tab}`);
+        if (target) target.classList.add('active');
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+        else {
+            const autoBtn = document.querySelector(`.tab[onclick*="'${tab}'"]`);
+            if (autoBtn) autoBtn.classList.add('active');
+        }
+    }
+
+    // ========== المنشورات (مع الإعلانات) ==========
+    function togglePostTypeFields() {
+        const type = document.getElementById('postType').value;
+        document.getElementById('adFields').style.display = (type === 'ad') ? 'block' : 'none';
+    }
+
+    function renderPostsList() {
+        const list = document.getElementById('list-posts');
+        if (!allPosts.length) { list.innerHTML = '<p style="color:var(--text-dim);">لا توجد منشورات</p>'; return; }
+        list.innerHTML = allPosts.map(p => {
+            const isAd = p.type === 'ad';
+            const typeBadge = isAd ? '<span class="post-type-badge post-type-ad">إعلان</span>' : '<span class="post-type-badge post-type-normal">منشور</span>';
+            let extraHtml = '';
+            if (isAd && p.price) extraHtml += `<div style="color:var(--gold); margin-top:4px; font-size:14px;">💰 السعر: ${p.price}</div>`;
+            return `<div class="product-item" style="flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                    ${typeBadge}
+                    <div style="font-size:11px; color:var(--text-dim);">${new Date(p.timestamp).toLocaleString()}</div>
+                </div>
+                <img src="${p.image}" style="width:100%; max-height:150px; object-fit:cover; border-radius:10px;" onerror="this.src='https://via.placeholder.com/300x150/1a1a2e/f1c40f?text=No+Image'">
+                <div style="white-space:pre-wrap;">${p.text}</div>
+                ${extraHtml}
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-gold btn-sm" onclick="editPost('${p.id}')">✏️</button>
+                    <button class="btn btn-danger btn-sm" onclick="deletePost('${p.id}')">🗑️</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function savePost() {
+        const id = document.getElementById('editPostId').value;
+        const type = document.getElementById('postType').value;
+        const data = {
+            type: type,
+            image: document.getElementById('postImage').value,
+            text: document.getElementById('postText').value,
+            timestamp: Date.now()
+        };
+        if (type === 'ad') {
+            data.price = document.getElementById('adPrice').value;
+            data.contact = document.getElementById('adContact').value;
+        }
+        if (id) {
+            db.ref('Posts/' + id).update(data);
+        } else {
+            db.ref('Posts').push(data);
+        }
+        showToast('✅ تم الحفظ');
+        clearPostForm();
+    }
+
+    function editPost(id) {
+        const p = allPosts.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('editPostId').value = p.id;
+        document.getElementById('postType').value = p.type || 'post';
+        document.getElementById('postImage').value = p.image || '';
+        document.getElementById('postText').value = p.text || '';
+        if (p.type === 'ad') {
+            document.getElementById('adPrice').value = p.price || '';
+            document.getElementById('adContact').value = p.contact || '';
+        } else {
+            document.getElementById('adPrice').value = '';
+            document.getElementById('adContact').value = '';
+        }
+        togglePostTypeFields();
+        switchTab('posts');
+    }
+
+    function clearPostForm() {
+        document.getElementById('editPostId').value = '';
+        document.getElementById('postType').value = 'post';
+        document.getElementById('postImage').value = '';
+        document.getElementById('postText').value = '';
+        document.getElementById('adPrice').value = '';
+        document.getElementById('adContact').value = '';
+        togglePostTypeFields();
+    }
+
+    function deletePost(id) { if(confirm('حذف المنشور؟')) db.ref('Posts/' + id).remove(); }
+
+    // ========== أكواد الخصم ==========
+    function renderDiscountsList() {
+        const list = document.getElementById('list-discounts');
+        if (!allDiscounts.length) { list.innerHTML = '<p style="color:var(--text-dim);">لا توجد أكواد خصم</p>'; return; }
+        list.innerHTML = allDiscounts.map(d => {
+            const usage = d.usageLimit === 0 ? '∞' : `${d.usageCount || 0} / ${d.usageLimit}`;
+            return `<div class="discount-item ${d.active ? 'active-code' : 'inactive-code'}">
+                <div style="display:flex; justify-content:space-between;"><div class="discount-code-badge">${d.code}</div>
+                <div><button class="btn btn-gold btn-sm" onclick="editDiscount('${d.id}')">✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteDiscount('${d.id}')">🗑️</button></div></div>
+                <div class="discount-details"><div>الخصم: <span>${d.discountPercent}%</span></div><div>الاستخدام: <span>${usage}</span></div></div>
+                <button class="toggle-active-btn ${d.active ? 'deactivate' : 'activate'}" onclick="toggleDiscountActive('${d.id}', ${d.active})">${d.active ? 'إلغاء التفعيل' : 'تفعيل'}</button>
+            </div>`;
+        }).join('');
+    }
+    function saveDiscountCode() {
+        const id = document.getElementById('editDiscountId').value;
+        const code = document.getElementById('discountCodeInput').value.trim().toUpperCase();
+        const percent = parseInt(document.getElementById('discountPercentInput').value) || 0;
+        const limit = parseInt(document.getElementById('discountLimitInput').value) || 0;
+        if (!code) return showToast('⚠️ أدخل الكود');
+        if (percent <= 0 || percent > 100) return showToast('⚠️ النسبة بين 1 و 100');
+        if (id) {
+            db.ref('DiscountCodes/' + id).update({ code, discountPercent: percent, usageLimit: limit });
+        } else {
+            if (allDiscounts.some(d => d.code === code)) return showToast('⚠️ الكود موجود مسبقاً');
+            db.ref('DiscountCodes').push({ code, discountPercent: percent, usageLimit: limit, usageCount: 0, active: true });
+        }
+        showToast('✅ تم حفظ الكود');
+        clearDiscountForm();
+    }
+    function editDiscount(id) {
+        const d = allDiscounts.find(x => x.id === id);
+        if (!d) return;
+        document.getElementById('editDiscountId').value = d.id;
+        document.getElementById('discountCodeInput').value = d.code;
+        document.getElementById('discountPercentInput').value = d.discountPercent;
+        document.getElementById('discountLimitInput').value = d.usageLimit;
+        switchTab('discounts');
+    }
+    function deleteDiscount(id) { if(confirm('حذف الكود؟')) db.ref('DiscountCodes/' + id).remove(); }
+    function toggleDiscountActive(id, current) { db.ref('DiscountCodes/' + id).update({ active: !current }); }
+    function clearDiscountForm() {
+        document.getElementById('editDiscountId').value = '';
+        document.getElementById('discountCodeInput').value = '';
+        document.getElementById('discountPercentInput').value = '';
+        document.getElementById('discountLimitInput').value = '';
+    }
+
+    // ========== المنتجات (تم إصلاح دوال الحفظ) ==========
+    function togglePriceFields() {
+        const cat = document.getElementById('productCategory').value;
+        document.getElementById('playerPrices').style.display = cat === 'player' ? 'block' : 'none';
+        document.getElementById('normalPrices').style.display = (cat === 'subs' || cat === 'iptv') ? 'block' : 'none';
+    }
+    function clearForm() {
+        document.getElementById('editProductId').value = '';
+        document.getElementById('productName').value = '';
+        document.getElementById('productCategory').value = 'apps';
+        document.getElementById('productIcon').value = '';
+        document.getElementById('productLink').value = '';
+        document.getElementById('productDesc').value = '';
+        document.getElementById('price3m').value = ''; document.getElementById('price_usd_3m').value = '';
+        document.getElementById('price6m').value = ''; document.getElementById('price_usd_6m').value = '';
+        document.getElementById('price12m').value = ''; document.getElementById('price_usd_12m').value = '';
+        document.getElementById('playerPriceYear').value = ''; document.getElementById('player_price_usd_year').value = '';
+        document.getElementById('playerPriceLife').value = ''; document.getElementById('player_price_usd_life').value = '';
+    }
+    function saveProduct() {
+        const id = document.getElementById('editProductId').value;
+        const data = {
+            category: document.getElementById('productCategory').value,
+            name: document.getElementById('productName').value,
+            icon: document.getElementById('productIcon').value,
+            link: document.getElementById('productLink').value,
+            desc: document.getElementById('productDesc').value,
+            price_3m: document.getElementById('price3m').value,
+            price_usd_3m: document.getElementById('price_usd_3m').value,
+            price_6m: document.getElementById('price6m').value,
+            price_usd_6m: document.getElementById('price_usd_6m').value,
+            price_12m: document.getElementById('price12m').value,
+            price_usd_12m: document.getElementById('price_usd_12m').value,
+            player_price_year: document.getElementById('playerPriceYear').value,
+            player_price_usd_year: document.getElementById('player_price_usd_year').value,
+            player_price_life: document.getElementById('playerPriceLife').value,
+            player_price_usd_life: document.getElementById('player_price_usd_life').value,
+            timestamp: Date.now()
+        };
+        if (id) { delete data.timestamp; db.ref('Zilzal_Products/' + id).update(data); }
+        else { db.ref('Zilzal_Products').push(data); }
+        showToast('✅ تم الحفظ');
+        clearForm();
+    }
+    function editProduct(id) {
+        const p = allProducts.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('editProductId').value = p.id;
+        document.getElementById('productName').value = p.name || '';
+        document.getElementById('productCategory').value = p.category || 'apps';
+        document.getElementById('productIcon').value = p.icon || '';
+        document.getElementById('productLink').value = p.link || '';
+        document.getElementById('productDesc').value = p.desc || '';
+        document.getElementById('price3m').value = p.price_3m || ''; document.getElementById('price_usd_3m').value = p.price_usd_3m || '';
+        document.getElementById('price6m').value = p.price_6m || ''; document.getElementById('price_usd_6m').value = p.price_usd_6m || '';
+        document.getElementById('price12m').value = p.price_12m || ''; document.getElementById('price_usd_12m').value = p.price_usd_12m || '';
+        document.getElementById('playerPriceYear').value = p.player_price_year || ''; document.getElementById('player_price_usd_year').value = p.player_price_usd_year || '';
+        document.getElementById('playerPriceLife').value = p.player_price_life || ''; document.getElementById('player_price_usd_life').value = p.player_price_usd_life || '';
+        togglePriceFields();
+        switchTab('add');
+    }
+    function deleteProduct(id) { if(confirm('حذف؟')) db.ref('Zilzal_Products/' + id).remove(); }
+</script>
+</body>
+</html>
